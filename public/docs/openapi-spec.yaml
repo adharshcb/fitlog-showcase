@@ -1,0 +1,589 @@
+openapi: 3.1.0
+info:
+  title: Fitlog API
+  description: "Fitlog workout, meal, bodyweight and measurement logging; food catalog; athlete profile, recovery check-ins, daily coaching context, history and corrections."
+  version: 2.0.1
+servers:
+  - url: https://fitlog.example
+    description: "Fitlog API"
+
+paths:
+  # ── Meal Logging ──────────────────────────────────────────────────────────
+  /api/fitness/actions/log-meal:
+    post:
+      summary: Log a meal with food items and complete macronutrient breakdown
+      operationId: logMeal
+      description: "Log a meal with food items. Every food item must include calories, protein_g, carbs_g, and fat_g. Look up saved products with manageFoodCatalog to scale macros. Ask user if unsure."
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LogMealPayload"
+      responses:
+        "200":
+          description: "Meal logged successfully"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionResponse"
+        "400":
+          description: "Validation error"
+        "401":
+          description: "Unauthorized"
+
+  # ── Set Logging ───────────────────────────────────────────────────────────
+  /api/fitness/actions/log-set:
+    post:
+      summary: Log a completed workout set
+      operationId: logSet
+      description: "Log one completed set with a verified session_id. Without an ID, gets or creates a session for the current UTC date and workout type. Include reported RIR; omit unknown values. Returns saved set, session_state counts and heuristic progression. Do not blindly retry an uncertain write."
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LogSetPayload"
+      responses:
+        "200":
+          description: "Set logged successfully"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionResponse"
+        "400":
+          description: "Validation error"
+        "401":
+          description: "Unauthorized"
+
+  # ── Food Catalog Management ───────────────────────────────────────────────
+  /api/fitness/actions/food-catalog:
+    post:
+      summary: Save, search, or delete products in the master food catalog
+      operationId: manageFoodCatalog
+      description: "Manage food catalog. Save products with nutrition facts, search products to scale macros, or delete products."
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FoodCatalogPayload"
+      responses:
+        "200":
+          description: "Catalog action executed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionResponse"
+        "400":
+          description: "Validation error"
+        "401":
+          description: "Unauthorized"
+
+  # ── Session Management ────────────────────────────────────────────────────
+  /api/fitness/actions/session:
+    post:
+      summary: Start or end a workout session
+      operationId: manageSession
+      description: "start_session gets or creates a session for the current UTC date and workout type. end_session closes the supplied session_id, or the active session if omitted. Verify date/type first; use queryContext get_workout_summary after ending."
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SessionPayload"
+      responses:
+        "200":
+          description: "Session action executed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionResponse"
+        "400":
+          description: "Validation error"
+        "401":
+          description: "Unauthorized"
+
+  # ── Weight Logging ────────────────────────────────────────────────────────
+  /api/fitness/actions/log-weight:
+    post:
+      summary: Log a bodyweight reading
+      operationId: logWeight
+      description: "Log today's bodyweight measurement in kg. Use queryContext with get_weight_trend for trend analysis."
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LogWeightPayload"
+      responses:
+        "200":
+          description: "Weight logged successfully"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionResponse"
+        "400":
+          description: "Validation error"
+        "401":
+          description: "Unauthorized"
+
+  # ── Queries, Context & Corrections ────────────────────────────────────────
+  /api/fitness/actions/query:
+    post:
+      summary: Query training context, nutrition, exercise history, or make corrections
+      operationId: queryContext
+      description: "Get daily brief, profile/recovery context, active session, workout summary, history or nutrition. Also saves athlete profiles, check-ins and measurements, and corrects/deletes logs. Include action-specific fields; get_workout_summary requires session_id."
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QueryPayload"
+      responses:
+        "200":
+          description: "Query/action executed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionResponse"
+        "400":
+          description: "Validation error"
+        "401":
+          description: "Unauthorized"
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      description: "Enter your personal Fitlog API Key (fit_usr_...) generated in Settings."
+
+  schemas:
+    ActionResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        action:
+          type: string
+        message:
+          type: string
+        data:
+          description: "Action-specific object, list, or null when no matching active session exists."
+          anyOf:
+            - type: object
+              additionalProperties: true
+            - type: array
+              items:
+                type: object
+                additionalProperties: true
+            - type: "null"
+        error:
+          type: string
+
+    # ── logMeal ─────────────────────────────────────────────────────────────
+    MealFoodItem:
+      type: object
+      required:
+        - food_name
+        - calories
+        - protein_g
+        - carbs_g
+        - fat_g
+      properties:
+        food_name:
+          type: string
+          description: "Food name (e.g. 'Boiled Nendran Banana', 'Whey Protein Scoop', 'Rice')."
+        quantity:
+          type: number
+          description: "Amount consumed (e.g. 3, 200, 1)."
+        unit:
+          type: string
+          description: "Unit: piece, g, bowl, cup, serving, scoop, ml."
+        calories:
+          type: number
+          description: "Total calories (kcal) for this item. REQUIRED — never omit."
+        protein_g:
+          type: number
+          description: "Total protein in grams for this item. REQUIRED — never omit."
+        carbs_g:
+          type: number
+          description: "Total carbohydrates in grams for this item. REQUIRED — never omit."
+        fat_g:
+          type: number
+          description: "Total fat in grams for this item. REQUIRED — never omit."
+        fibre_g:
+          type: number
+          description: "Dietary fibre in grams."
+        is_estimated:
+          type: boolean
+          default: true
+          description: "True if macros are AI-estimated, false if verified from product label."
+        estimation_source:
+          type: string
+          maxLength: 50
+          description: "Provenance, e.g. product_label, food_catalog, or estimate."
+        notes:
+          type: string
+          description: "Optional notes about preparation or brand."
+
+    LogMealPayload:
+      type: object
+      required:
+        - meal_type
+        - foods
+      properties:
+        meal_type:
+          type: string
+          enum:
+            - breakfast
+            - lunch
+            - dinner
+            - snack
+            - pre_workout
+            - post_workout
+          description: "Meal timing or category."
+        foods:
+          type: array
+          items:
+            $ref: "#/components/schemas/MealFoodItem"
+          minItems: 1
+          description: "List of food items. Every item must have calories, protein_g, carbs_g, and fat_g."
+        raw_input:
+          type: string
+          description: "The exact phrase the user spoke or typed."
+        notes:
+          type: string
+          description: "Optional meal-level notes."
+        logged_at:
+          type: string
+          format: date-time
+          description: "Meal timestamp with UTC Z or explicit offset; omitted means now."
+
+    # ── logSet ──────────────────────────────────────────────────────────────
+    LogSetPayload:
+      type: object
+      required:
+        - exercise
+      properties:
+        exercise:
+          type: string
+          description: "Exercise name (e.g. 'Chest Press', 'Lat Pulldown', 'Barbell Squat')."
+        weight_kg:
+          type: number
+          description: "Weight lifted in kg. Omit for bodyweight exercises."
+        reps:
+          type: integer
+          minimum: 1
+          maximum: 500
+          description: "Number of completed repetitions."
+        rir:
+          type: integer
+          description: "Reps In Reserve (0-10). 0 = failure. Always capture when provided."
+        rpe:
+          type: number
+          description: "Rating of Perceived Exertion (1-10)."
+        workout_type:
+          type: string
+          description: "Split type: Push, Pull, Legs, Upper, Lower, Full Body, Cardio."
+        duration_seconds:
+          type: integer
+          minimum: 1
+          maximum: 86400
+          description: "Duration in seconds for timed exercises."
+        session_id:
+          type: string
+          format: uuid
+          description: "Verified session UUID. If omitted, gets or creates a session for the current UTC date/type. An invalid supplied ID is rejected, not reassigned."
+        notes:
+          type: string
+          description: "Optional notes about form, tempo, or discomfort."
+        raw_input:
+          type: string
+          description: "The exact user utterance (e.g. 'Incline bench 60kg 8 reps RIR 2')."
+
+    # ── manageFoodCatalog ───────────────────────────────────────────────────
+    FoodCatalogPayload:
+      type: object
+      required:
+        - action
+      properties:
+        action:
+          type: string
+          enum:
+            - save_food_item
+            - search_food_items
+            - delete_food_item
+          description: "save_food_item requires name and calories_per_serving; supply known serving units and complete macros to avoid zero defaults. delete_food_item requires food_item_id. search_food_items accepts optional query."
+        name:
+          type: string
+          description: "Product name for save_food_item (e.g. 'MuscleBlaze Biozyme Whey')."
+        brand:
+          type: string
+          description: "Brand or manufacturer."
+        serving_size:
+          type: number
+          description: "Serving amount (e.g. 30, 100, 250)."
+        serving_unit:
+          type: string
+          description: "Unit of serving: g, ml, scoop, piece, cup, serving."
+        calories_per_serving:
+          type: number
+          description: "Calories per single serving in kcal."
+        protein_per_serving:
+          type: number
+          description: "Protein in grams per single serving."
+        carbs_per_serving:
+          type: number
+          description: "Carbs in grams per single serving."
+        fat_per_serving:
+          type: number
+          description: "Fat in grams per single serving."
+        fibre_per_serving:
+          type: number
+          description: "Dietary fibre in grams per single serving."
+        aliases:
+          type: array
+          items:
+            type: string
+          description: "Alternative names or shortcuts for the product."
+        query:
+          type: string
+          description: "Search term for search_food_items."
+        food_item_id:
+          type: string
+          format: uuid
+          description: "UUID of the product for delete_food_item."
+        barcode:
+          type: string
+          maxLength: 100
+          description: "Optional product barcode for save_food_item."
+        notes:
+          type: string
+
+    # ── manageSession ───────────────────────────────────────────────────────
+    SessionPayload:
+      type: object
+      required:
+        - action
+      properties:
+        action:
+          type: string
+          enum:
+            - start_session
+            - end_session
+          description: "start_session to begin a new workout, end_session to finish the active one."
+        workout_type:
+          type: string
+          description: "Split type for start_session: Push, Pull, Legs, etc."
+        session_id:
+          type: string
+          format: uuid
+          description: "UUID of the session for end_session. If omitted, ends the active session."
+        started_at:
+          type: string
+          format: date-time
+          description: "Optional start timestamp with UTC Z or offset. Does NOT change workout_date, which currently defaults to the UTC date. Not sufficient to create a historical workout."
+        notes:
+          type: string
+          description: "Optional notes about energy, focus, or session goals."
+
+    # ── logWeight ───────────────────────────────────────────────────────────
+    LogWeightPayload:
+      type: object
+      required:
+        - value
+      properties:
+        value:
+          type: number
+          minimum: 20
+          maximum: 350
+          description: "Bodyweight in kilograms (e.g. 61.4). Valid range 20-350 kg."
+        notes:
+          type: string
+          description: "Optional context (e.g. 'Morning fasted', 'Post-workout')."
+        measured_at:
+          type: string
+          format: date-time
+          description: "Measurement timestamp with UTC Z or explicit offset; omitted means now."
+
+    # ── queryContext ────────────────────────────────────────────────────────
+    QueryPayload:
+      type: object
+      required:
+        - action
+      properties:
+        action:
+          type: string
+          enum:
+            - get_coaching_context
+            - get_active_session
+            - get_workout_summary
+            - undo_last_set
+            - get_daily_brief
+            - update_athlete_profile
+            - record_check_in
+            - log_measurement
+            - get_today_nutrition
+            - get_exercise_history
+            - get_today_workout
+            - get_recent_sessions
+            - get_weight_trend
+            - explain_exercise
+            - update_set
+            - delete_set
+            - update_food_log
+            - delete_food_log
+            - delete_meal
+          description: "Required fields by action: get_workout_summary=session_id; get_exercise_history/explain_exercise=exercise; update_set/delete_set=set_id; update_food_log/delete_food_log=food_log_id; delete_meal=meal_id; record_check_in=check_in_date; log_measurement=metric_type,value. undo_last_set accepts session_id; verify target before deleting. Profile/check-in updates include only supplied fields."
+        session_id:
+          type: string
+          format: uuid
+          description: "Required for get_workout_summary; optional explicit target for undo_last_set. Read session IDs from API results."
+        exercise:
+          type: string
+          description: "Exercise name for get_exercise_history or explain_exercise."
+        cues:
+          type: array
+          items:
+            type: string
+          description: "Optional cues for explain_exercise."
+        date:
+          type: string
+          format: date
+          description: "Date in YYYY-MM-DD format for get_today_nutrition."
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 50
+          description: "Max records to return (for history/session queries)."
+        days:
+          type: integer
+          minimum: 1
+          maximum: 365
+          description: "Number of days for get_weight_trend (default 30)."
+        set_id:
+          type: string
+          description: "UUID of the set for update_set or delete_set."
+        weight_kg:
+          type: number
+          description: "Updated weight for update_set."
+        reps:
+          type: integer
+          description: "Updated reps for update_set."
+        rir:
+          type: integer
+          description: "Updated RIR for update_set."
+        rpe:
+          type: number
+          description: "Updated RPE for update_set."
+        food_log_id:
+          type: string
+          description: "UUID of the food log for update_food_log or delete_food_log."
+        food_name:
+          type: string
+          description: "Updated food name for update_food_log."
+        quantity:
+          type: number
+          description: "Updated quantity for update_food_log."
+        unit:
+          type: string
+          description: "Updated unit for update_food_log."
+        calories:
+          type: number
+          description: "Updated calories for update_food_log."
+        protein_g:
+          type: number
+          description: "Updated protein for update_food_log."
+        carbs_g:
+          type: number
+          description: "Updated carbs for update_food_log."
+        fat_g:
+          type: number
+          description: "Updated fat for update_food_log."
+        fibre_g:
+          type: number
+          description: "Updated fibre for update_food_log."
+        is_estimated:
+          type: boolean
+          description: "Whether the values are AI-estimated."
+        meal_id:
+          type: string
+          description: "UUID of the meal for delete_meal."
+        notes:
+          type: string
+          description: "Optional notes."
+        check_in_date:
+          type: string
+          format: date
+          description: "YYYY-MM-DD local date for record_check_in."
+        sleep_hours:
+          type: number
+          description: "Sleep duration for record_check_in."
+        energy:
+          type: integer
+          description: "Energy from 1 (very low) to 5 (excellent)."
+        soreness:
+          type: integer
+          description: "Soreness from 1 (none) to 5 (severe)."
+        stress:
+          type: integer
+          description: "Stress from 1 (low) to 5 (high)."
+        pain_notes:
+          type: string
+          description: "Pain or injury details; do not prescribe through pain."
+        metric_type:
+          type: string
+          description: "Measurement type for log_measurement, e.g. waist_cm."
+        value:
+          type: number
+          description: "Measurement value for log_measurement."
+        measured_at:
+          type: string
+          format: date-time
+          description: "ISO-8601 measurement timestamp."
+        goal:
+          type: string
+          description: "Primary training goal for update_athlete_profile."
+        calorie_target:
+          type: integer
+          description: "Daily calorie target for update_athlete_profile."
+        protein_target_g:
+          type: number
+          description: "Daily protein target in grams."
+        carbs_target_g:
+          type: number
+          description: "Daily carbohydrate target in grams."
+        fat_target_g:
+          type: number
+          description: "Daily fat target in grams."
+        training_days_per_week:
+          type: integer
+          description: "Planned training days per week."
+        dietary_preferences:
+          type: array
+          items:
+            type: string
+          description: "Dietary preferences or restrictions."
+        equipment_notes:
+          type: string
+          description: "Available equipment or constraints."
+        injuries_or_limitations:
+          type: string
+          description: "Injuries or limitations supplied by the athlete."
+        timezone:
+          type: string
+          description: "Stored IANA timezone, e.g. Asia/Kolkata. Current daily summaries/session defaults still use UTC; storing this does not change their date boundaries."

@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#07080B"/>
+      <stop offset="50%" stop-color="#0F1118"/>
+      <stop offset="100%" stop-color="#07080B"/>
+    </linearGradient>
+    <linearGradient id="boltGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#CCFF00"/>
+      <stop offset="100%" stop-color="#84CC16"/>
+    </linearGradient>
+    <linearGradient id="cyanGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#22D3EE"/>
+      <stop offset="100%" stop-color="#06B6D4"/>
+    </linearGradient>
+    <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="12" result="blur" />
+      <feComposite in="SourceGraphic" in2="blur" operator="over"/>
+    </filter>
+  </defs>
+
+  <!-- Background -->
+  <rect width="512" height="512" rx="112" fill="url(#bgGrad)"/>
+  <rect width="504" height="504" x="4" y="4" rx="108" fill="none" stroke="rgba(204, 255, 0, 0.18)" stroke-width="4"/>
+
+  <!-- Subtle grid pattern -->
+  <circle cx="256" cy="256" r="180" fill="none" stroke="rgba(255, 255, 255, 0.04)" stroke-width="2"/>
+  <circle cx="256" cy="256" r="220" fill="none" stroke="rgba(204, 255, 0, 0.08)" stroke-dasharray="8 8" stroke-width="2"/>
+
+  <!-- Athletic Lightning / Letter F Glyph -->
+  <g transform="translate(256, 256)" filter="url(#glow)">
+    <!-- Cyan accent energy bar -->
+    <path d="M-90 -120 L40 -120 L25 -70 L-90 -70 Z" fill="url(#cyanGrad)"/>
+    
+    <!-- Main Electric Lime Lightning 'F' -->
+    <path d="M-90 -50 L75 -50 L60 0 L-25 0 L-45 65 L45 65 L30 115 L-60 115 L-95 210 L-145 210 Z" fill="url(#boltGrad)"/>
+    
+    <!-- Energy Sparkle Point -->
+    <circle cx="100" cy="-85" r="10" fill="#CCFF00"/>
+    <circle cx="100" cy="-85" r="20" fill="none" stroke="rgba(204, 255, 0, 0.4)" stroke-width="2"/>
+  </g>
+</svg>
